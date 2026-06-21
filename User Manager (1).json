@@ -1,0 +1,793 @@
+{
+  "name": "User Manager",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "user-manager",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        304
+      ],
+      "webhookId": "user-manager-wh"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "c1",
+                    "leftValue": "={{ $json.body.type }}",
+                    "rightValue": "login",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "c2",
+                    "leftValue": "={{ $json.body.type }}",
+                    "rightValue": "chat",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-switch-route",
+      "name": "Route by Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        464,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg",
+          "mode": "list",
+          "cachedResultName": "User Management Chatbot - Users DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 30632673,
+          "mode": "list",
+          "cachedResultName": "admin",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg/edit#gid=30632673"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Email",
+              "lookupValue": "={{ $json.body.email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-check-email",
+      "name": "Check Email",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        704,
+        144
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OkAZyzqZHZdr2QVF",
+          "name": "Google Sheets account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: !!$json.Email, user: $json.Email ? $json : null, message: $json.Email ? undefined : 'Access denied. Email not registered as admin.' }) }}",
+        "options": {}
+      },
+      "id": "node-respond-login",
+      "name": "Respond Login",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        944,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg",
+          "mode": "list",
+          "cachedResultName": "User Management Chatbot - Users DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 69447125,
+          "mode": "list",
+          "cachedResultName": "users",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg/edit#gid=69447125"
+        },
+        "options": {}
+      },
+      "id": "node-get-users",
+      "name": "Get Users",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        704,
+        464
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OkAZyzqZHZdr2QVF",
+          "name": "Google Sheets account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = $input.first().json.output || $input.first().json.text || $input.first().json.message?.content || '';\nraw = String(raw);\nconst s = raw.indexOf('{');\nconst e = raw.lastIndexOf('}');\nif (s === -1 || e === -1) { throw new Error('AI parse failed: ' + raw); }\nconst parsed = JSON.parse(raw.slice(s, e + 1));\nif (parsed.phone !== undefined) { parsed.phone = String(parsed.phone); }\nreturn [{ json: parsed }];"
+      },
+      "id": "node-parse-json",
+      "name": "Parse JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1248,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "a1",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "add",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "a2",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "update",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "a3",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "delete",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "1da4be55-2572-4e5f-a143-ee8b0664047b",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "get",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-switch-action",
+      "name": "Switch Action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        1424,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg",
+          "mode": "list",
+          "cachedResultName": "User Management Chatbot - Users DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 69447125,
+          "mode": "list",
+          "cachedResultName": "users",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg/edit#gid=69447125"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $json.name }}",
+            "email": "={{ $json.email }}",
+            "phone": "={{ $json.phone }}",
+            "city": "={{ $json.city }}",
+            "country": "={{ $json.country }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "city",
+              "displayName": "city",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "country",
+              "displayName": "country",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-add-user",
+      "name": "Add User",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1664,
+        304
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OkAZyzqZHZdr2QVF",
+          "name": "Google Sheets account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg",
+          "mode": "list",
+          "cachedResultName": "User Management Chatbot - Users DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 69447125,
+          "mode": "list",
+          "cachedResultName": "users",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg/edit#gid=69447125"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{ $json.email }}",
+            "name": "={{ $json.name }}",
+            "phone": "={{ $json.phone }}",
+            "city": "={{ $json.city }}",
+            "country": "={{ $json.country }}",
+            "row_number": 0
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "city",
+              "displayName": "city",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "country",
+              "displayName": "country",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "node-update-user",
+      "name": "Update User",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1664,
+        464
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OkAZyzqZHZdr2QVF",
+          "name": "Google Sheets account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "documentId": {
+          "__rl": true,
+          "value": "1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg",
+          "mode": "list",
+          "cachedResultName": "User Management Chatbot - Users DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 69447125,
+          "mode": "list",
+          "cachedResultName": "users",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg/edit#gid=69447125"
+        },
+        "startIndex": "={{ $json.row_number }}"
+      },
+      "id": "node-delete-user",
+      "name": "Delete User",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1664,
+        624
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OkAZyzqZHZdr2QVF",
+          "name": "Google Sheets account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ (function(){ var a = $('Parse JSON').item.json.action; if (a === 'get') { var rows = $input.all().map(function(i){return i.json;}); var lines = rows.map(function(r){return '• ' + (r.name||'') + ' (' + (r.email||'') + ') — ' + (r.city||'') + ', ' + (r.country||'');}).join(String.fromCharCode(10)); return JSON.stringify({ success: true, action: 'get', users: rows, message: rows.length + ' user(s):' + String.fromCharCode(10) + lines }); } return JSON.stringify({ success: true, action: a, message: 'Operation completed successfully' }); })() }}",
+        "options": {}
+      },
+      "id": "node-respond-chat",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1904,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Webhook').item.json.body.message }}",
+        "options": {
+          "systemMessage": "=You are a user-management assistant for a Google Sheets users database.\nConvert the admin's natural-language command into ONE JSON object describing a single operation. Output ONLY raw JSON (no markdown fences, no commentary).\n\nColumns: name, email, phone, city, country.\n\nCurrent users:\n{{ JSON.stringify($('Get Users').all().map(i => ({row_number:i.json.row_number, name:i.json.name, email:i.json.email, phone:i.json.phone, city:i.json.city, country:i.json.country}))) }}\n\nOutput schemas:\n- Add:    {\"action\":\"add\",\"name\":\"\",\"email\":\"\",\"phone\":\"\",\"city\":\"\",\"country\":\"\"}\n- Update: {\"action\":\"update\",\"name\":\"\",\"email\":\"\",\"phone\":\"\",\"city\":\"\",\"country\":\"\",\"row_number\":0}\n- Delete: {\"action\":\"delete\",\"email\":\"\",\"row_number\":0}\n- Get/List: {\"action\":\"get\"}\n\nRules:\n- If the admin asks to see/show/list/view all users (or how many users), return exactly {\"action\":\"get\"}.\n- Resolve the target user by name or email from Current users.\n- For UPDATE return the FULL record: keep existing values for unchanged fields, change only what was asked, and include the user's row_number and existing email.\n- For DELETE include the existing email and row_number.\n- Use lowercase for name/email/city/country to match existing style. Phone is digits only.\n- action must be exactly one of: add, update, delete, get."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        912,
+        464
+      ],
+      "id": "23d22d0e-dae0-48be-ae59-5c3374bd1c32",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        784,
+        672
+      ],
+      "id": "84e99ce6-f0e3-485c-80dc-4aedd774d16b",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "NemY0X1lGebLpq15",
+          "name": "OpenAi account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg",
+          "mode": "list",
+          "cachedResultName": "User Management Chatbot - Users DB",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 69447125,
+          "mode": "list",
+          "cachedResultName": "users",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1sQk9wnx2CKmnv4RZu4it9R4hXuTWJuGTt9H7e1TQcFg/edit#gid=69447125"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1728,
+        768
+      ],
+      "id": "d06de850-4375-48e0-98c1-3cffd39f500b",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "OkAZyzqZHZdr2QVF",
+          "name": "Google Sheets account 4"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Route by Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Type": {
+      "main": [
+        [
+          {
+            "node": "Check Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Users",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Check Email": {
+      "main": [
+        [
+          {
+            "node": "Respond Login",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Users": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse JSON": {
+      "main": [
+        [
+          {
+            "node": "Switch Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch Action": {
+      "main": [
+        [
+          {
+            "node": "Add User",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update User",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delete User",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add User": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update User": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete User": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "cccbd187-b0b7-4193-90d6-900bd57a5850",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4897658d3c687c23320cf57acee29dcac10c5c9983ab2a17a33d5b861de25fe8"
+  },
+  "id": "UeeQf9jzDjLNPEUN",
+  "tags": []
+}

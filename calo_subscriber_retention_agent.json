@@ -1,0 +1,265 @@
+{
+  "name": "Calo Subscriber Retention & Win-Back Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🎯 Calo Subscriber Retention & Win-Back Agent\n\nDetects churn-risk signals for meal-subscription customers (paused delivery, cancellation request, negative feedback), scores the risk, and — for high-risk subscribers — drafts a **personalized win-back offer** with an LLM based on their stated diet goal.\n\nA human always reviews and approves in Slack before anything is sent to a real customer. No fully-autonomous outreach.\n\nBuilt as a project for Calo's **AI Specialist** role, directly answering the job post's invitation to *\"pitch and prototype any AI automation or agent that could add value to a subscription business like Calo.\"*\n\n— [Your Name]",
+        "height": 320,
+        "width": 420,
+        "color": 4
+      },
+      "id": "sticky-readme",
+      "name": "About This Workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [ -40, 20 ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "subscriber-risk-signal",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "node-webhook",
+      "name": "Subscriber Risk Signal",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [ 240, 380 ],
+      "webhookId": "b7e2f8a0-retention-agent"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            { "id": "a1", "name": "subscriberId", "type": "string", "value": "={{$json.subscriberId}}" },
+            { "id": "a2", "name": "name", "type": "string", "value": "={{$json.name}}" },
+            { "id": "a3", "name": "email", "type": "string", "value": "={{$json.email}}" },
+            { "id": "a4", "name": "plan", "type": "string", "value": "={{$json.plan}}" },
+            { "id": "a5", "name": "dietGoal", "type": "string", "value": "={{$json.dietGoal}}" },
+            { "id": "a6", "name": "riskReason", "type": "string", "value": "={{$json.riskReason}}" },
+            { "id": "a7", "name": "riskScore", "type": "number", "value": "={{ $json.riskReason === 'cancellation_requested' ? 100 : $json.riskReason === 'delivery_paused' ? 75 : $json.riskReason === 'negative_feedback' ? 65 : 35 }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-normalize",
+      "name": "Normalize & Score Signal",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [ 480, 380 ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            { "id": "c1", "leftValue": "={{$json.riskScore}}", "rightValue": 60, "operator": { "type": "number", "operation": "gte" } }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-highrisk-if",
+      "name": "High Risk?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [ 720, 380 ]
+    },
+    {
+      "parameters": {
+        "resource": "text",
+        "operation": "message",
+        "modelId": { "__rl": true, "value": "gpt-4o-mini", "mode": "list" },
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are Calo's retention copywriter. Write a warm, concise, on-brand win-back message (under 80 words) for a subscriber at risk of churning. Reference their stated diet goal, acknowledge their specific risk reason without sounding robotic, and propose ONE concrete offer (a free week, a plan swap, or a dietitian check-in call). Respond as JSON: {\"message\": string, \"suggestedOffer\": string, \"reasoning\": string}."
+            },
+            {
+              "role": "user",
+              "content": "=Subscriber: {{$json.name}}\nPlan: {{$json.plan}}\nDiet goal: {{$json.dietGoal}}\nRisk reason: {{$json.riskReason}}\nRisk score: {{$json.riskScore}}"
+            }
+          ]
+        },
+        "options": { "responseFormat": "json_object" }
+      },
+      "id": "node-openai-draft",
+      "name": "Draft Personalized Win-Back Offer",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1.8,
+      "position": [ 960, 220 ],
+      "credentials": { "openAiApi": { "id": "REPLACE_ME", "name": "OpenAI account" } }
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "approvalText",
+              "type": "string",
+              "value": "=*Retention save needed* :rotating_light:\n*Subscriber:* {{$('Normalize & Score Signal').item.json.name}} ({{$('Normalize & Score Signal').item.json.plan}})\n*Risk:* {{$('Normalize & Score Signal').item.json.riskReason}} (score {{$('Normalize & Score Signal').item.json.riskScore}})\n*Drafted message:*\n{{$json.message}}\n*Suggested offer:* {{$json.suggestedOffer}}\n*Why:* {{$json.reasoning}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-format-approval",
+      "name": "Format Approval Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [ 1200, 220 ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": { "__rl": true, "value": "#retention-approvals", "mode": "name" },
+        "message": "={{$json.approvalText}}",
+        "approvalOptions": { "approvalType": "double", "approveLabel": "Send it", "disapproveLabel": "Reject" },
+        "options": {}
+      },
+      "id": "node-slack-approve",
+      "name": "Send for Human Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.1,
+      "position": [ 1440, 220 ],
+      "credentials": { "slackApi": { "id": "REPLACE_ME", "name": "Slack account" } }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            { "id": "c2", "leftValue": "={{$json.data.approved}}", "rightValue": true, "operator": { "type": "boolean", "operation": "true", "singleValue": true } }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-approved-if",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [ 1680, 220 ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{$('Normalize & Score Signal').item.json.email}}",
+        "subject": "=A little something to keep you on track, {{$('Normalize & Score Signal').item.json.name}}",
+        "message": "={{$('Format Approval Message').item.json.approvalText}}",
+        "options": {}
+      },
+      "id": "node-gmail-send",
+      "name": "Send Win-Back Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [ 1920, 100 ],
+      "credentials": { "gmailOAuth2": { "id": "REPLACE_ME", "name": "Gmail account" } }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "value": "REPLACE_WITH_SHEET_ID", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Retention Log", "mode": "name" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "subscriberId": "={{$('Normalize & Score Signal').item.json.subscriberId}}",
+            "name": "={{$('Normalize & Score Signal').item.json.name}}",
+            "riskScore": "={{$('Normalize & Score Signal').item.json.riskScore}}",
+            "status": "sent",
+            "offer": "={{$('Draft Personalized Win-Back Offer').item.json.suggestedOffer}}",
+            "timestamp": "={{$now}}"
+          }
+        },
+        "options": {}
+      },
+      "id": "node-log-sent",
+      "name": "Log Sent Outreach",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [ 2160, 100 ],
+      "credentials": { "googleSheetsOAuth2Api": { "id": "REPLACE_ME", "name": "Google Sheets account" } }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "value": "REPLACE_WITH_SHEET_ID", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Retention Log", "mode": "name" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "subscriberId": "={{$('Normalize & Score Signal').item.json.subscriberId}}",
+            "name": "={{$('Normalize & Score Signal').item.json.name}}",
+            "riskScore": "={{$('Normalize & Score Signal').item.json.riskScore}}",
+            "status": "rejected_by_reviewer",
+            "offer": "={{$('Draft Personalized Win-Back Offer').item.json.suggestedOffer}}",
+            "timestamp": "={{$now}}"
+          }
+        },
+        "options": {}
+      },
+      "id": "node-log-rejected",
+      "name": "Log Rejected Outreach",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [ 1920, 380 ],
+      "credentials": { "googleSheetsOAuth2Api": { "id": "REPLACE_ME", "name": "Google Sheets account" } }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "value": "REPLACE_WITH_SHEET_ID", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Retention Log", "mode": "name" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "subscriberId": "={{$json.subscriberId}}",
+            "name": "={{$json.name}}",
+            "riskScore": "={{$json.riskScore}}",
+            "status": "monitored_below_threshold",
+            "timestamp": "={{$now}}"
+          }
+        },
+        "options": {}
+      },
+      "id": "node-log-lowrisk",
+      "name": "Log Low-Risk Signal",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [ 960, 540 ],
+      "credentials": { "googleSheetsOAuth2Api": { "id": "REPLACE_ME", "name": "Google Sheets account" } }
+    }
+  ],
+  "connections": {
+    "Subscriber Risk Signal": { "main": [ [ { "node": "Normalize & Score Signal", "type": "main", "index": 0 } ] ] },
+    "Normalize & Score Signal": { "main": [ [ { "node": "High Risk?", "type": "main", "index": 0 } ] ] },
+    "High Risk?": {
+      "main": [
+        [ { "node": "Draft Personalized Win-Back Offer", "type": "main", "index": 0 } ],
+        [ { "node": "Log Low-Risk Signal", "type": "main", "index": 0 } ]
+      ]
+    },
+    "Draft Personalized Win-Back Offer": { "main": [ [ { "node": "Format Approval Message", "type": "main", "index": 0 } ] ] },
+    "Format Approval Message": { "main": [ [ { "node": "Send for Human Approval", "type": "main", "index": 0 } ] ] },
+    "Send for Human Approval": { "main": [ [ { "node": "Approved?", "type": "main", "index": 0 } ] ] },
+    "Approved?": {
+      "main": [
+        [ { "node": "Send Win-Back Email", "type": "main", "index": 0 } ],
+        [ { "node": "Log Rejected Outreach", "type": "main", "index": 0 } ]
+      ]
+    },
+    "Send Win-Back Email": { "main": [ [ { "node": "Log Sent Outreach", "type": "main", "index": 0 } ] ] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "meta": {
+    "description": "Portfolio demo: detects at-risk meal-subscription customers, drafts a personalized win-back offer with an LLM, routes it through human approval in Slack, then sends and logs the outcome."
+  }
+}
